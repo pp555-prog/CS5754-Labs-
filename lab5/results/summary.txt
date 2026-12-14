@@ -1,0 +1,19 @@
+version              median_s  speedup
+baseline               4.7335    1.00x
+baseline_phases        4.7282    1.00x
+opt_1thread            0.4615   10.26x
+opt_4thread            0.3911   12.10x
+
+per-run phase timers:
+-- baseline_phases
+4.7344 PHASE init_s=3.3418 forward_s=1.3534
+4.7088 PHASE init_s=3.3231 forward_s=1.3531
+4.7282 PHASE init_s=3.3383 forward_s=1.3552
+-- opt_1thread
+0.4528 PHASE init_s=0.3701 forward_s=0.0500 threads=1 weights_bit_identical=yes
+0.4617 PHASE init_s=0.3699 forward_s=0.0499 threads=1 weights_bit_identical=yes
+0.4615 PHASE init_s=0.3705 forward_s=0.0499 threads=1 weights_bit_identical=yes
+-- opt_4thread
+0.3947 PHASE init_s=0.3256 forward_s=0.0237 threads=4 weights_bit_identical=yes
+0.3888 PHASE init_s=0.3251 forward_s=0.0232 threads=4 weights_bit_identical=yes
+0.3911 PHASE init_s=0.3264 forward_s=0.0248 threads=4 weights_bit_identical=yes

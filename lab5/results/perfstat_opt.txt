@@ -1,0 +1,18 @@
+# started on Fri Dec 11 16:44:11 2026
+
+
+ Performance counter stats for './gpt2_opt':
+
+            444.64 msec task-clock                       #    0.998 CPUs utilized             
+     1,151,524,042      cycles                           #    2.590 GHz                       
+     3,601,140,272      instructions                     #    3.13  insn per cycle            
+        29,082,164      cache-references                 #   65.406 M/sec                     
+         7,721,494      cache-misses                     #   26.55% of all cache refs         
+               605      page-faults                      #    1.361 K/sec                     
+
+       0.445708010 seconds time elapsed
+
+       0.370297000 seconds user
+       0.072665000 seconds sys
+
+

@@ -1,0 +1,18 @@
+# started on Fri Dec 11 16:44:06 2026
+
+
+ Performance counter stats for './gpt2':
+
+          4,882.89 msec task-clock                       #    0.994 CPUs utilized             
+    12,623,516,916      cycles                           #    2.585 GHz                       
+    29,090,133,561      instructions                     #    2.30  insn per cycle            
+        39,141,245      cache-references                 #    8.016 M/sec                     
+         6,861,219      cache-misses                     #   17.53% of all cache refs         
+           153,563      page-faults                      #   31.449 K/sec                     
+
+       4.910770360 seconds time elapsed
+
+       4.650622000 seconds user
+       0.254760000 seconds sys
+
+

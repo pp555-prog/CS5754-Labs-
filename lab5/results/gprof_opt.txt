@@ -1,0 +1,118 @@
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  ms/call  ms/call  name    
+ 48.84      0.21     0.21        1   210.00   289.90  fill_uniform.constprop.0
+ 18.60      0.29     0.08 156037952     0.00     0.00  grand_next
+ 18.60      0.37     0.08        1    80.00    80.00  free_weights
+  9.30      0.41     0.04   123985     0.00     0.00  dotf
+  2.33      0.42     0.01       61     0.16     0.82  linear_seq
+  2.33      0.43     0.01       27     0.37     0.37  now_s
+  0.00      0.43     0.00       49     0.00     0.00  set_linear.constprop.0
+  0.00      0.43     0.00       24     0.00     0.00  add_inplace
+  0.00      0.43     0.00       24     0.00     0.00  layer_norm.constprop.0
+  0.00      0.43     0.00       12     0.00     4.84  block_forward.constprop.0
+  0.00      0.43     0.00       12     0.00     0.00  set_linear.constprop.1
+  0.00      0.43     0.00        2     0.00     0.00  grand_seed.constprop.0
+  0.00      0.43     0.00        1     0.00   289.90  initialize_weights
+  0.00      0.43     0.00        1     0.00    58.89  model.constprop.0
+  0.00      0.43     0.00        1     0.00     0.10  verify_rng
+  0.00      0.43     0.00        1     0.00     0.00  verify_weights.constprop.0
+
+			Call graph
+
+
+granularity: each sample hit covers 4 byte(s) for 2.33% of 0.43 seconds
+
+index % time    self  children    called     name
+                                                 <spontaneous>
+[1]    100.0    0.00    0.43                 main [1]
+                0.00    0.29       1/1           initialize_weights [3]
+                0.08    0.00       1/1           free_weights [5]
+                0.00    0.06       1/1           model.constprop.0 [6]
+                0.00    0.00       3/27          now_s [10]
+                0.00    0.00       1/1           verify_rng [11]
+                0.00    0.00       1/1           verify_weights.constprop.0 [17]
+-----------------------------------------------
+                0.21    0.08       1/1           initialize_weights [3]
+[2]     67.4    0.21    0.08       1         fill_uniform.constprop.0 [2]
+                0.08    0.00 155837952/156037952     grand_next [4]
+-----------------------------------------------
+                0.00    0.29       1/1           main [1]
+[3]     67.4    0.00    0.29       1         initialize_weights [3]
+                0.21    0.08       1/1           fill_uniform.constprop.0 [2]
+                0.00    0.00      49/49          set_linear.constprop.0 [12]
+                0.00    0.00      12/12          set_linear.constprop.1 [15]
+                0.00    0.00       1/2           grand_seed.constprop.0 [16]
+-----------------------------------------------
+                0.00    0.00  200000/156037952     verify_rng [11]
+                0.08    0.00 155837952/156037952     fill_uniform.constprop.0 [2]
+[4]     18.6    0.08    0.00 156037952         grand_next [4]
+-----------------------------------------------
+                0.08    0.00       1/1           main [1]
+[5]     18.6    0.08    0.00       1         free_weights [5]
+-----------------------------------------------
+                0.00    0.06       1/1           main [1]
+[6]     13.7    0.00    0.06       1         model.constprop.0 [6]
+                0.00    0.06      12/12          block_forward.constprop.0 [7]
+                0.00    0.00       1/61          linear_seq [8]
+                0.00    0.00      12/24          add_inplace [13]
+-----------------------------------------------
+                0.00    0.06      12/12          model.constprop.0 [6]
+[7]     13.5    0.00    0.06      12         block_forward.constprop.0 [7]
+                0.01    0.04      60/61          linear_seq [8]
+                0.01    0.00      24/27          now_s [10]
+                0.00    0.00      24/24          layer_norm.constprop.0 [14]
+                0.00    0.00      12/24          add_inplace [13]
+-----------------------------------------------
+                0.00    0.00       1/61          model.constprop.0 [6]
+                0.01    0.04      60/61          block_forward.constprop.0 [7]
+[8]     11.6    0.01    0.04      61         linear_seq [8]
+                0.04    0.00  123985/123985      dotf [9]
+-----------------------------------------------
+                0.04    0.00  123985/123985      linear_seq [8]
+[9]      9.3    0.04    0.00  123985         dotf [9]
+-----------------------------------------------
+                0.00    0.00       3/27          main [1]
+                0.01    0.00      24/27          block_forward.constprop.0 [7]
+[10]     2.3    0.01    0.00      27         now_s [10]
+-----------------------------------------------
+                0.00    0.00       1/1           main [1]
+[11]     0.0    0.00    0.00       1         verify_rng [11]
+                0.00    0.00  200000/156037952     grand_next [4]
+                0.00    0.00       1/2           grand_seed.constprop.0 [16]
+-----------------------------------------------
+                0.00    0.00      49/49          initialize_weights [3]
+[12]     0.0    0.00    0.00      49         set_linear.constprop.0 [12]
+-----------------------------------------------
+                0.00    0.00      12/24          block_forward.constprop.0 [7]
+                0.00    0.00      12/24          model.constprop.0 [6]
+[13]     0.0    0.00    0.00      24         add_inplace [13]
+-----------------------------------------------
+                0.00    0.00      24/24          block_forward.constprop.0 [7]
+[14]     0.0    0.00    0.00      24         layer_norm.constprop.0 [14]
+-----------------------------------------------
+                0.00    0.00      12/12          initialize_weights [3]
+[15]     0.0    0.00    0.00      12         set_linear.constprop.1 [15]
+-----------------------------------------------
+                0.00    0.00       1/2           initialize_weights [3]
+                0.00    0.00       1/2           verify_rng [11]
+[16]     0.0    0.00    0.00       2         grand_seed.constprop.0 [16]
+-----------------------------------------------
+                0.00    0.00       1/1           main [1]
+[17]     0.0    0.00    0.00       1         verify_weights.constprop.0 [17]
+-----------------------------------------------
+                                3600             dotf.constprop.0 [21]
+[21]     0.0    0.00    0.00       0+3600    dotf.constprop.0 [21]
+                                3600             dotf.constprop.0 [21]
+-----------------------------------------------
+
+Index by function name
+
+  [13] add_inplace            [16] grand_seed.constprop.0 [12] set_linear.constprop.0
+   [7] block_forward.constprop.0 [3] initialize_weights   [15] set_linear.constprop.1
+   [9] dotf                   [14] layer_norm.constprop.0 [11] verify_rng
+   [2] fill_uniform.constprop.0 [8] linear_seq            [17] verify_weights.constprop.0
+   [5] free_weights            [6] model.constprop.0
+   [4] grand_next             [10] now_s

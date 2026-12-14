@@ -1,0 +1,3 @@
+0.3947 PHASE init_s=0.3256 forward_s=0.0237 threads=4 weights_bit_identical=yes
+0.3888 PHASE init_s=0.3251 forward_s=0.0232 threads=4 weights_bit_identical=yes
+0.3911 PHASE init_s=0.3264 forward_s=0.0248 threads=4 weights_bit_identical=yes

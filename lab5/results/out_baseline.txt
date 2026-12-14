@@ -1,0 +1,2 @@
+GPT-2 Weights initialization complete.
+Predicted next token ID: 25135
