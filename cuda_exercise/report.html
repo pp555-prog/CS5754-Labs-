@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CUDA Exercise Report</title>
+<style>
+  @page { size: letter; margin: 0.55in 0.6in; }
+  :root { --ink: #0b0b0b; --ink2: #52514e; --rule: #c3c2b7; }
+  html { background: #fff; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 10.5pt; line-height: 1.3; color: var(--ink);
+         max-width: 7.3in; margin: 0 auto; padding: 0.2in 0; background: #fff; }
+  h1 { font-size: 14pt; margin: 0 0 2pt; text-align: center; }
+  .byline { text-align: center; font-size: 9.5pt; color: var(--ink2); margin-bottom: 8pt; }
+  h2 { font-size: 11pt; margin: 10pt 0 3pt; border-bottom: 0.75pt solid var(--rule); padding-bottom: 1pt; }
+  p { margin: 0 0 4pt; text-align: justify; }
+  ul { margin: 0 0 4pt; padding-left: 16pt; }
+  li { margin-bottom: 2pt; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9pt; }
+  table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 4pt 0 3pt; break-inside: avoid; }
+  th, td { border-bottom: 0.5pt solid var(--rule); padding: 2pt 5pt; text-align: right; }
+  th { border-bottom: 1pt solid var(--ink); font-weight: bold; }
+  td:first-child, th:first-child { text-align: left; }
+  .cap { font-size: 9pt; color: var(--ink2); margin-bottom: 4pt; }
+</style>
+</head>
+<body>
+
+<h1>ECE5755 / CS5754 In-class Exercise: NDArray on a CPU and a GPU</h1>
+<div class="byline">Pablo Penalba (pp555) &middot; Fall 2026</div>
+
+<h2>1. CPU parts (Parts 1&ndash;4)</h2>
+<p>The Python views (<code>reshape</code>, <code>permute</code>, <code>broadcast_to</code>, <code>__getitem__</code>) build a new
+<code>NDArray</code> on the same handle and change only shape, strides and offset: permute reorders the strides, a slice adds
+<code>start&middot;stride</code> to the offset and multiplies the stride by the step, and broadcasting gives size-1 dimensions stride 0.
+On the CPU, <code>Compact</code>, <code>EwiseSetitem</code> and <code>ScalarSetitem</code> share one &ldquo;odometer&rdquo; helper,
+<code>StridedWalk</code>, that visits the view in row-major order and increments the last index with carry; compact gathers
+(<code>out[cnt] = a[addr]</code>) and the setitems scatter (<code>out[addr] = a[cnt]</code> or <code>val</code>). <code>Matmul</code> is
+a three-loop i-k-j product, and <code>MatmulTiled</code> loops over 8&times;8 tiles and calls <code>AlignedDot</code>, whose
+unit-stride inner loop lets the compiler vectorize it.</p>
+
+<h2>2. Compact and setitem kernels (Part 5)</h2>
+<p>On the GPU there is no previous index to carry from, so each thread recovers its multi-index directly from its global id.
+A <code>__device__</code> helper, <code>IndexToAddr(gid, shape, strides, offset)</code>, peels the dimensions from last to first
+(<code>idx = gid % shape[d]; gid /= shape[d]</code>) and accumulates <code>idx&middot;strides[d]</code> on top of the offset.
+For example, with shape (2,&nbsp;3,&nbsp;4), strides (12,&nbsp;1,&nbsp;3) and gid&nbsp;9, the index is (0,&nbsp;2,&nbsp;1) and the address is 5.
+Shape and strides reach the kernel by value as <code>CudaVec</code> structs.</p>
+<ul>
+  <li><b>CompactKernel:</b> thread <code>gid</code> owns <code>out[gid]</code> and reads <code>a[IndexToAddr(gid, &hellip;)]</code>.</li>
+  <li><b>EwiseSetitemKernel:</b> the mirror image: thread <code>gid</code> reads the compact source <code>a[gid]</code> and writes
+      <code>out[IndexToAddr(gid, &hellip;)]</code>, where the shape, strides and offset describe the target view.</li>
+  <li><b>ScalarSetitemKernel:</b> the same walk, writing <code>val</code>.</li>
+</ul>
+<p>All three use one thread per element of the view, launched with the provided <code>CudaOneDim</code>: 256 threads per block and
+&lceil;n/256&rceil; blocks. The number of threads is the size of the view, not of <code>out</code>&rsquo;s buffer: EwiseSetitem launches
+<code>a.size</code> threads and ScalarSetitem launches <code>size</code>. After each launch, <code>cudaGetLastError()</code> is checked so
+a bad launch raises an error immediately instead of at the next copy.</p>
+
+<h2>3. Elementwise kernels (Part 6)</h2>
+<p><code>EwiseAddKernel</code> and <code>ScalarAddKernel</code> use the given 1-D launch (256 threads per block, &lceil;n/256&rceil;
+blocks), with one thread per output element. Because the grid is rounded up to whole blocks, the last block can contain threads past
+the end of the array (for 120 elements, one block of 256 leaves 136 threads with nothing to do). Each kernel therefore guards with
+<code>if (gid &lt; size)</code>, so those threads do nothing.</p>
+
+<h2>4. Matrix multiplication (Part 7)</h2>
+<p>I implemented two kernels. The tiled one is the default, and setting the environment variable <code>NEEDLE_MATMUL_NAIVE=1</code>
+selects the naive one, which made it possible to time both without rebuilding.</p>
+<ul>
+  <li><b>Rung 1, <code>MatmulKernelNaive</code>:</b> one thread per <code>C[i][j]</code>, with 16&times;16 thread blocks and a 2-D grid of
+      (&lceil;P/16&rceil;, &lceil;M/16&rceil;) blocks. <code>threadIdx.x</code> maps to columns, so neighbouring threads read neighbouring
+      elements of <code>B</code> and write neighbouring elements of <code>C</code>. For a 512&times;512 output this is 32&times;32 = 1,024
+      blocks and 262,144 threads.</li>
+  <li><b>Rungs 2&ndash;3, <code>MatmulKernelTiled</code>:</b> shared-memory tiling at block level combined with register tiling at thread level.
+      <ul>
+        <li><b>Tile sizes:</b> each block computes an L&times;L = 64&times;64 tile of <code>C</code>, walking the inner dimension in slices of
+            S = 16. Each thread computes a V&times;V = 4&times;4 register tile, so a block has (64/4)<sup>2</sup> = 256 threads arranged 16&times;16.
+            The grid is (&lceil;P/64&rceil;, &lceil;M/64&rceil;) blocks, which is 8&times;8 = 64 blocks for 512&times;512.</li>
+        <li><b>Cooperative, coalesced fetch:</b> for each slice, the 256 threads load the 64&times;16 slice of <code>A</code> and the
+            16&times;64 slice of <code>B</code> into shared memory, 4 elements per thread per tile, with consecutive threads reading consecutive
+            global addresses. The <code>A</code> slice is stored transposed, with each row padded by one float to avoid bank conflicts, so the
+            compute loop reads it along a row. A <code>__syncthreads()</code> follows the load, and another follows the compute so the next
+            load cannot overwrite tiles that are still being read.</li>
+        <li><b>Register reuse:</b> for each k in the slice, a thread loads 4 values of <code>A</code> and 4 of <code>B</code> into registers
+            and performs 16 multiply-adds, so each shared-memory load is reused 4 times. Each global element is loaded once per block and
+            reused by all 64 rows or columns of the block tile. A thread owns rows <code>ty + i&middot;16</code> and columns
+            <code>tx + j&middot;16</code> (interleaved rather than a contiguous 4&times;4 patch), so threads in a warp hit different shared-memory
+            banks and the final stores to <code>C</code> are coalesced.</li>
+        <li><b>Sizes that are not multiples of the tile:</b> the grid is rounded up with ceiling division, and the K loop runs
+            &lceil;N/16&rceil; slices. Every shared-memory load checks the bounds and writes 0 for out-of-range elements, so padding adds
+            nothing to the sums, and every store to <code>C</code> checks <code>row &lt; M</code> and <code>col &lt; P</code>. The kernel works
+            for any M, N and P.</li>
+      </ul></li>
+</ul>
+
+<h2>5. Performance</h2>
+<p>Times are for the 512&times;512&times;512 test, which runs <code>(A @ B).numpy()</code> 50 times (from
+<code>test_output/matmul_time.txt</code>), on a Google Colab T4 GPU runtime. GFLOP/s = 13.4&nbsp;GFLOP&nbsp;&divide;&nbsp;seconds.
+Each number is a single run.</p>
+<table>
+  <tr><th>Version</th><th>Total time (50 iters)</th><th>Per iteration</th><th>GFLOP/s</th><th>Speedup vs. CPU</th></tr>
+  <tr><td>CPU, tiled (TILE = 8, <code>-O2 -march=native</code>)</td><td>1.499 s</td><td>30.0 ms</td><td>8.9</td><td>1.0&times;</td></tr>
+  <tr><td>GPU rung 1: one thread per output</td><td>0.0829 s</td><td>1.66 ms</td><td>162</td><td>18&times;</td></tr>
+  <tr><td>GPU rungs 2&ndash;3: shared memory + 4&times;4 register tile</td><td>0.0406 s</td><td>0.81 ms</td><td><b>330</b></td><td><b>37&times;</b></td></tr>
+</table>
+<p><b>What limits the GPU version.</b> The tiled kernel is only about 2&times; faster than the naive one, and 330&nbsp;GFLOP/s is about 4% of
+the T4&rsquo;s roughly 8&nbsp;TFLOP/s FP32 peak. I believe the time is dominated by work outside the kernel rather than by the kernel
+itself. One 512&sup3; matmul is 0.27&nbsp;GFLOP, so even at a modest 25% of peak the kernel would take only about 0.13&nbsp;ms of the
+0.81&nbsp;ms per iteration. The rest goes to work the test does on every iteration: <code>.numpy()</code> copies the full 1&nbsp;MB result
+from the GPU to the host (a synchronous copy that also waits for the kernel to finish), a new output buffer is allocated and freed with
+<code>cudaMalloc</code>/<code>cudaFree</code>, and the call passes through Python and pybind11. This is an estimate from the arithmetic
+rather than a profiled measurement. Separating the two would need the kernel timed on its own (with CUDA events or Nsight), which I did not
+do. For the naive kernel the kernel itself is a larger share of the time: every thread reads 2N = 1,024 values from global memory with no
+reuse, so it is limited by memory bandwidth, and that is the cost the shared-memory and register tiling remove.</p>
+
+<h2>6. What didn&rsquo;t work</h2>
+<p>All the notebook&rsquo;s test cells pass on both the CPU and CUDA backends (Parts 1&ndash;7), with no failing tests. The only problems were
+environment ones. The local Windows machine has no compiler or GPU, and the course server was unreachable because the Cornell VPN could
+not connect from my network, so I built and tested everything in Google Colab instead.</p>
+
+</body>
+</html>
